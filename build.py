@@ -171,9 +171,28 @@ def read_zip(data, *, root_addon=False):
 # The recipes. Each returns (version, published date, home page, [candidate files]), where a candidate is
 # {"url", "name", and optionally "interfaces" when the source says them (release.json)}.
 
+def latest_release(repo, tag=None):
+    """The repo's latest release, or with `tag` (a regular expression) the newest published release whose
+    tag matches it: for a repo that releases several addons on their own, each under its own tag prefix
+    (ImprovedForever's Core-v0.21.3 and Auction-v0.12.0), where releases/latest is whichever went last.
+    The list is newest first, as releases/latest's choice is; drafts and prereleases are skipped, as
+    releases/latest skips them. A module that hasn't released in a while can be pages down, so this reads
+    up to 1,000 releases before giving up."""
+    if not tag:
+        return github(f"repos/{repo}/releases/latest")
+    for page in range(1, 11):
+        releases = github(f"repos/{repo}/releases?per_page=100&page={page}")
+        for release in releases:
+            if not release.get("draft") and not release.get("prerelease") and re.fullmatch(tag, release.get("tag_name", "")):
+                return release
+        if len(releases) < 100:
+            break
+    raise RecipeError(f"{repo}: no published release tagged {tag!r}")
+
+
 def recipe_github_release(r):
     repo = r["repo"]
-    release = github(f"repos/{repo}/releases/latest")
+    release = latest_release(repo, r.get("tag"))
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
     files = []
     if "release.json" in assets:

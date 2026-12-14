@@ -89,5 +89,43 @@ class FileChoice(unittest.TestCase):
             self.build_with({"Foo-a.zip": same, "Foo-b.zip": same})
 
 
+class TaggedRelease(unittest.TestCase):
+    """latest_release with a tag pattern, on release lists served from memory (newest first, as GitHub's)."""
+
+    def pick(self, pages, tag):
+        calls = []
+
+        def github(path, **_):
+            calls.append(path)
+            if path.endswith("/releases/latest"):
+                return pages[0][0]
+            return pages[int(path.rsplit("page=", 1)[1]) - 1]
+
+        real, build.github = build.github, github
+        try:
+            return build.latest_release("o/r", tag), calls
+        finally:
+            build.github = real
+
+    def test_newest_published_match_skips_other_modules_drafts_and_prereleases(self):
+        page = [{"tag_name": "Auction-v0.12.0"}, {"tag_name": "Core-v0.22.0", "draft": True},
+                {"tag_name": "Core-v0.22.0-beta", "prerelease": True}, {"tag_name": "Core-v0.21.3"},
+                {"tag_name": "Core-v0.21.2"}]
+        release, _ = self.pick([page], r"Core-v.+")
+        self.assertEqual(release["tag_name"], "Core-v0.21.3")
+
+    def test_reads_further_pages_and_stops_at_the_last(self):
+        first = [{"tag_name": f"Core-v0.{i}.0"} for i in range(100)]
+        release, calls = self.pick([first, [{"tag_name": "Journal-v0.1.0"}]], r"Journal-v.+")
+        self.assertEqual(release["tag_name"], "Journal-v0.1.0")
+        with self.assertRaises(build.RecipeError):
+            self.pick([first, [{"tag_name": "Journal-v0.1.0"}]], r"Gone-v.+")
+        self.assertEqual(len(calls), 2)
+
+    def test_without_a_tag_it_is_releases_latest(self):
+        release, calls = self.pick([[{"tag_name": "v1"}]], None)
+        self.assertEqual((release["tag_name"], calls), ("v1", ["repos/o/r/releases/latest"]))
+
+
 if __name__ == "__main__":
     unittest.main()

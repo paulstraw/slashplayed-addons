@@ -20,10 +20,15 @@ The recipes:
 
 | `type` | Fields | Use for |
 | --- | --- | --- |
-| `github-release` | `repo`, and optionally `asset` (a regular expression for the zip's name) | Addons that attach zips to GitHub releases. The BigWigs packager's `release.json` says which games each zip is for; without one, the zip's TOCs do. `asset` picks one zip when several overlap. |
+| `github-release` | `repo`, and optionally `asset` (a regular expression for the zip's name) and `tag` (one for the release's tag) | Addons that attach zips to GitHub releases. The BigWigs packager's `release.json` says which games each zip is for; without one, the zip's TOCs do. `asset` picks one zip when several overlap. `tag` is for a repo that releases several addons separately, each with its own tag prefix: the entry follows the newest release whose tag matches (`"tag": "Auction-v.+"`) rather than the repo's latest. |
 | `github-tag` | `repo` | Repos with tags but no release files. Only when the tag holds the whole addon: a `.pkgmeta` with `externals` or `move-folders`, or git submodules, means the packager adds files the tag doesn't have (its libraries, mostly), so such a repo is refused. |
 | `tukui` | `slug` | ElvUI and Tukui, from `api.tukui.org`. |
 | `wowinterface` | `id` (the number in the addon's WoWInterface URL) | Addons published on WoWInterface. Its MD5 is checked. |
+
+An addon released as a base and separate modules (Improved Forever and its `ImprovedForever_*` modules)
+gets one entry per module, each with its own `tag`. A module's TOC `Dependencies` become its
+`requires`, so Slashplayed offers to install the base with it. Add an entry for every required
+dependency (Spoken, for Improved Forever: Immersion), or the device can't install it.
 
 Then check it builds:
 
